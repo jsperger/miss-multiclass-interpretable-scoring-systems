@@ -1,9 +1,15 @@
 import numpy as np
 import re
-from models import OvRRiskSLIMClassifier, MISSClassifier
-from feature_selection import RFA
-from rulelist import RuleList
-from xgboost import XGBClassifier
+from .models import OvRRiskSLIMClassifier, MISSClassifier
+from .feature_selection import RFA
+try:
+    from rulelist import RuleList
+except ImportError:
+    RuleList = None
+try:
+    from xgboost import XGBClassifier
+except ImportError:
+    XGBClassifier = None
 from sklearn.linear_model import LogisticRegression
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.ensemble import RandomForestClassifier
@@ -46,42 +52,43 @@ class LR(Model):
         }
 
 
-class XGB(Model):
-    class CLS(XGBClassifier):
-        def __init__(self, **kwargs):
-            super().__init__(**kwargs)
+if XGBClassifier is not None:
+    class XGB(Model):
+        class CLS(XGBClassifier):
+            def __init__(self, **kwargs):
+                super().__init__(**kwargs)
 
-        def fit(self, X, y, **kwargs):
-            X = self._rename_cols(X)
-            return super().fit(X, y, **kwargs)
+            def fit(self, X, y, **kwargs):
+                X = self._rename_cols(X)
+                return super().fit(X, y, **kwargs)
 
-        def predict(self, X, **kwargs):
-            X = self._rename_cols(X)
-            return super().predict(X, **kwargs)
+            def predict(self, X, **kwargs):
+                X = self._rename_cols(X)
+                return super().predict(X, **kwargs)
 
-        def predict_proba(self, X, **kwargs):
-            X = self._rename_cols(X)
-            return super().predict_proba(X, **kwargs)
+            def predict_proba(self, X, **kwargs):
+                X = self._rename_cols(X)
+                return super().predict_proba(X, **kwargs)
 
-        def _rename_cols(self, X):
-            regex = re.compile(r"\[|\]|<", re.IGNORECASE)
-            X.columns = [regex.sub("_", col) if any(x in str(col) for x in set(('[', ']', '<'))) else col for col in
-                         X.columns.values]
-            return X
+            def _rename_cols(self, X):
+                regex = re.compile(r"\[|\]|<", re.IGNORECASE)
+                X.columns = [regex.sub("_", col) if any(x in str(col) for x in set(('[', ']', '<'))) else col for col in
+                             X.columns.values]
+                return X
 
-    def __init__(self):
-        super(XGB, self).__init__(cls=XGB.CLS, name="XGB")
+        def __init__(self):
+            super(XGB, self).__init__(cls=XGB.CLS, name="XGB")
 
-    def clf_params(self, ds_name=""):
-        return {
+        def clf_params(self, ds_name=""):
+            return {
 
-        }
+            }
 
-    def clf_param_grid(self, ds_name=""):
-        return {
-            "max_depth": TrialParams("suggest_int", low=1, high=7, step=1.),
-            "n_estimators": TrialParams("suggest_int", low=5, high=100)
-        }
+        def clf_param_grid(self, ds_name=""):
+            return {
+                "max_depth": TrialParams("suggest_int", low=1, high=7, step=1.),
+                "n_estimators": TrialParams("suggest_int", low=5, high=100)
+            }
 
 
 class OvRRiskSLIM(Model):
@@ -199,21 +206,22 @@ class RandomForest(Model):
         }
 
 
-class MCRuleList(Model):
-    def __init__(self):
-        super(MCRuleList, self).__init__(cls=RuleList, name="RuleList")
+if RuleList is not None:
+    class MCRuleList(Model):
+        def __init__(self):
+            super(MCRuleList, self).__init__(cls=RuleList, name="RuleList")
 
-    def clf_params(self, ds_name=""):
-        return {
-            "task": 'prediction',
-            "target_model": 'categorical',
-        }
+        def clf_params(self, ds_name=""):
+            return {
+                "task": 'prediction',
+                "target_model": 'categorical',
+            }
 
-    def clf_param_grid(self, ds_name=""):
-        return {
-            "max_depth": TrialParams("suggest_int", low=2, high=7),
-            "beam_width": TrialParams("suggest_int", low=50, high=150),
-        }
+        def clf_param_grid(self, ds_name=""):
+            return {
+                "max_depth": TrialParams("suggest_int", low=2, high=7),
+                "beam_width": TrialParams("suggest_int", low=50, high=150),
+            }
 
 
 class TrialParams:
