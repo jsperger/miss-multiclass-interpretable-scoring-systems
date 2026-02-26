@@ -5,11 +5,11 @@ import numpy as np
 import pandas as pd
 import prettytable as pt
 import warnings
-import riskslim
-from riskslim.defaults import INTERCEPT_NAME
-from riskslim.utils import check_data
-from riskslim.coefficient_set import MCCoefficientSet
-from riskslim.loss_functions.ce_loss import softmax
+from .lattice_cpa import run_lattice_cpa
+from .defaults import INTERCEPT_NAME
+from .utils import check_data
+from .coefficient_set import CoefficientSet, MCCoefficientSet
+from .loss_functions.ce_loss import softmax
 
 
 class RiskSLIMBase(abc.ABC):
@@ -36,7 +36,7 @@ class RiskSLIMBase(abc.ABC):
             # LCPA Settings
             max_runtime=300,
             max_tolerance=1e-6,
-            display_cplex_progress=False,
+            display_solver_progress=False,
             loss_computation="normal",
             chained_updates_flag=True,
             initialization_flag=False,
@@ -66,23 +66,18 @@ class RiskSLIMBase(abc.ABC):
             purge_loss_cuts=False,
             purge_bound_cuts=False,
 
-            # CPLEX settings
-            cplex_randomseed=0,
-            cplex_mipemphasis=0,
-            cplex_mipgap=np.finfo("float").eps,
-            cplex_absmipgap=np.finfo("float").eps,
-            cplex_integrality_tolerance=np.finfo("float").eps,
-            cplex_repairtries=20,
-            cplex_poolsize=100,
-            cplex_poolrelgap=float("nan"),
-            cplex_poolreplace=2,
-            cplex_n_cores=1,
-            cplex_nodefilesize=120 * 1024,
+            # SCIP settings
+            scip_randomseed=0,
+            scip_emphasis="default",
+            scip_mipgap=np.finfo("float").eps,
+            scip_absmipgap=np.finfo("float").eps,
+            scip_integrality_tolerance=np.finfo("float").eps,
+            scip_sollimit=100,
 
             # CPA initialization settings
             init_type="cvx",
             init_display_progress=False,
-            init_display_cplex_progress=False,
+            init_display_solver_progress=False,
             init_save_progress=False,
             init_update_bounds=True,
             init_max_runtime=300,
@@ -135,7 +130,7 @@ class RiskSLIMBase(abc.ABC):
 
             "max_runtime": max_runtime,
             "max_tolerance": max_tolerance,
-            "display_cplex_progress": display_cplex_progress,
+            "display_solver_progress": display_solver_progress,
             "loss_computation": loss_computation,
             "chained_updates_flag": chained_updates_flag,
             "initialization_flag": initialization_flag,
@@ -162,21 +157,16 @@ class RiskSLIMBase(abc.ABC):
             "purge_loss_cuts": purge_loss_cuts,
             "purge_bound_cuts": purge_bound_cuts,
 
-            "cplex_randomseed": cplex_randomseed,
-            "cplex_mipemphasis": cplex_mipemphasis,
-            "cplex_mipgap": cplex_mipgap,
-            "cplex_absmipgap": cplex_absmipgap,
-            "cplex_integrality_tolerance": cplex_integrality_tolerance,
-            "cplex_repairtries": cplex_repairtries,
-            "cplex_poolsize": cplex_poolsize,
-            "cplex_poolrelgap": cplex_poolrelgap,
-            "cplex_poolreplace": cplex_poolreplace,
-            "cplex_n_cores": cplex_n_cores,
-            "cplex_nodefilesize": cplex_nodefilesize,
+            "scip_randomseed": scip_randomseed,
+            "scip_emphasis": scip_emphasis,
+            "scip_mipgap": scip_mipgap,
+            "scip_absmipgap": scip_absmipgap,
+            "scip_integrality_tolerance": scip_integrality_tolerance,
+            "scip_sollimit": scip_sollimit,
 
             "init_type": init_type,
             "init_display_progress": init_display_progress,
-            "init_display_cplex_progress": init_display_cplex_progress,
+            "init_display_solver_progress": init_display_solver_progress,
             "init_save_progress": init_save_progress,
             "init_update_bounds": init_update_bounds,
             "init_max_runtime": init_max_runtime,
@@ -301,7 +291,7 @@ class RiskSLIMClassifier(RiskSLIMBase):
             concatenated,
             columns=[class_name, *attr_names])
         class_data = self._load_data_from_dataframe(dataframe)
-        coefficient_set = riskslim.CoefficientSet(
+        coefficient_set = CoefficientSet(
             variable_names=class_data['variable_names'],
             lb=-self._max_coefficient,
             ub=self._max_coefficient,
@@ -315,7 +305,7 @@ class RiskSLIMClassifier(RiskSLIMBase):
             'L0_max': self._l0_max,
             'coef_set': coefficient_set
         }
-        model_info, mip_info, lcpa_info = riskslim.run_lattice_cpa(
+        model_info, mip_info, lcpa_info = run_lattice_cpa(
             class_data, constraints, self._settings)
         model_info["coef_set"] = None
         self._model = (model_info, class_data)
@@ -601,7 +591,7 @@ class MISSClassifier(RiskSLIMBase):
             'mc_L0_max': self._mc_l0_max,
             'coef_set': coefficient_set
         }
-        model_info, mip_info, lcpa_info = riskslim.run_lattice_cpa(
+        model_info, mip_info, lcpa_info = run_lattice_cpa(
             class_data, constraints, self._settings)
         model_info["coef_set"] = None
         self._model = (model_info, class_data)
