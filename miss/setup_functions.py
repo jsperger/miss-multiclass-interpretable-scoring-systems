@@ -37,9 +37,9 @@ def setup_loss_functions(data, coef_set, L0_max=None, loss_computation=None, w_p
             use_weighted = False
 
     if is_multiclass:
-        integer_data_flag = np.all(Z[0] == np.require(Z[0], dtype=np.int_))
+        integer_data_flag = np.all(Z[0] == np.require(Z[0], dtype=np.intp))
     else:
-        integer_data_flag = np.all(Z == np.require(Z, dtype=np.int_))
+        integer_data_flag = np.all(Z == np.require(Z, dtype=np.intp))
     use_lookup_table = isinstance(coef_set, CoefficientSet) and integer_data_flag
     if use_weighted:
         final_loss_computation = 'weighted'
@@ -250,7 +250,7 @@ def setup_objective_functions(compute_loss, L0_reg_ind, C_0_nnz):
     get_objval = lambda rho: compute_loss(rho) + np.sum(C_0_nnz * (rho[L0_reg_ind] != 0.0))
     get_L0_norm = lambda rho: np.count_nonzero(rho[L0_reg_ind])
     get_L0_penalty = lambda rho: np.sum(C_0_nnz * (rho[L0_reg_ind] != 0.0))
-    get_alpha = lambda rho: np.array(abs(rho[L0_reg_ind]) > 0.0, dtype=np.float_)
+    get_alpha = lambda rho: np.array(abs(rho[L0_reg_ind]) > 0.0, dtype=np.float64)
     get_L0_penalty_from_alpha = lambda alpha: np.sum(C_0_nnz * alpha)
 
     return (get_objval, get_L0_norm, get_L0_penalty, get_alpha, get_L0_penalty_from_alpha)
@@ -276,13 +276,13 @@ def mc_setup_objective_functions(compute_loss, L0_reg_ind, C_0_nnz, mc_L0_reg_in
 
     def mc_get_beta(rho):
         nonzero_features = (np.count_nonzero(rho.reshape(mc_L0_reg_ind.shape[0], -1), axis=1) > 0)[mc_L0_reg_ind]
-        return np.array(abs(nonzero_features), dtype=np.float_)
+        return np.array(abs(nonzero_features), dtype=np.float64)
 
     mc_get_L0_penalty_from_beta = lambda beta: np.sum(mc_C_0_nnz * beta)
 
     get_L0_norm = lambda rho: np.count_nonzero(rho[L0_reg_ind])
     get_L0_penalty = lambda rho: np.sum(C_0_nnz * (rho[L0_reg_ind] != 0.0))
-    get_alpha = lambda rho: np.array(abs(rho[L0_reg_ind]) > 0.0, dtype=np.float_)
+    get_alpha = lambda rho: np.array(abs(rho[L0_reg_ind]) > 0.0, dtype=np.float64)
     get_L0_penalty_from_alpha = lambda alpha: np.sum(C_0_nnz * alpha)
 
     return (

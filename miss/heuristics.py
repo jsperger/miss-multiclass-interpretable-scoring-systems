@@ -218,13 +218,13 @@ def discrete_descent(rho, Z, C_0, rho_ub, rho_lb, get_L0_penalty, compute_loss_f
     P = len(rho)
 
     # convert solution to integer
-    rho = np.require(np.require(rho, dtype=np.int_), dtype=np.float_)
+    rho = np.require(np.require(rho, dtype=np.intp), dtype=np.float64)
 
     # convert descent dimensions to integer values
     if descent_dimensions is None:
         descent_dimensions = np.arange(P)
     else:
-        descent_dimensions = np.require(descent_dimensions, dtype=np.int_)
+        descent_dimensions = np.require(descent_dimensions, dtype=np.intp)
 
     if active_set_flag:
         descent_dimensions = np.intersect1d(np.flatnonzero(rho), descent_dimensions)
@@ -421,13 +421,13 @@ def mc_discrete_descent(rho, Z, C_0, mc_C_0, rho_ub, rho_lb, get_L0_penalty, mc_
     P = len(rho)
 
     # convert solution to integer
-    rho = np.require(np.require(rho, dtype=np.int_), dtype=np.float_)
+    rho = np.require(np.require(rho, dtype=np.intp), dtype=np.float64)
 
     # convert descent dimensions to integer values
     if descent_dimensions is None:
         descent_dimensions = np.arange(P)
     else:
-        descent_dimensions = np.require(descent_dimensions, dtype=np.int_)
+        descent_dimensions = np.require(descent_dimensions, dtype=np.intp)
 
     if active_set_flag:
         descent_dimensions = np.intersect1d(np.flatnonzero(rho), descent_dimensions)

@@ -338,7 +338,7 @@ class _CoefficientElement(object):
     _VALID_TYPES = ['I', 'C']
 
     def _is_integer(self, x):
-        return np.array_equal(x, np.require(x, dtype=np.int_))
+        return np.array_equal(x, np.require(x, dtype=np.intp))
 
     def __init__(self, name, ub=_DEFAULT_UB, lb=_DEFAULT_LB, c0=_DEFAULT_c0, vtype=_DEFAULT_TYPE):
 

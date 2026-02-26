@@ -178,7 +178,13 @@ def setup_lattice_cpa(data, constraints, settings=DEFAULT_LCPA_SETTINGS):
         'include_auxillary_variable_for_L0_norm': lcpa_settings['include_auxillary_variable_for_L0_norm'],
         'include_auxillary_variable_for_objval': lcpa_settings['include_auxillary_variable_for_objval'],
     }
-    risk_slim_settings.update(bounds)
+    # Pass bounds to MIP but use relaxed upper bounds for loss/objval to avoid
+    # SCIP proving infeasibility from tight variable bounds combined with cutting
+    # planes. The callback's update_bounds will tighten dynamically.
+    mip_bounds = dict(bounds)
+    mip_bounds['loss_max'] = float('inf')
+    mip_bounds['objval_max'] = float('inf')
+    risk_slim_settings.update(mip_bounds)
 
     if is_multiclass:
         risk_slim_settings['mc_C_0'] = mc_c0_value
@@ -777,7 +783,7 @@ class LossConshdlr(Conshdlr):
         self.control['lowerbound'] = self.model.getDualbound()
         self.control['relative_gap'] = self.model.getGap()
         self.control['nodes_processed'] = self.model.getNNodes()
-        self.control['nodes_remaining'] = self.model.getNNodesLeft()
+        self.control['nodes_remaining'] = 0  # SCIP doesn't expose getNNodesLeft directly
 
         # add initial cuts first time the callback is used
         if self.initial_cuts is not None:
@@ -1160,7 +1166,7 @@ def is_integer(x):
     -------
     bool
     """
-    return np.array_equal(x, np.require(x, dtype=np.int_))
+    return np.array_equal(x, np.require(x, dtype=np.intp))
 
 
 def cast_to_integer(x):
@@ -1176,4 +1182,4 @@ def cast_to_integer(x):
     np.ndarray
     """
     original_type = x.dtype
-    return np.require(np.require(x, dtype=np.int_), dtype=original_type)
+    return np.require(np.require(x, dtype=np.intp), dtype=original_type)
