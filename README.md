@@ -8,17 +8,12 @@ This is a repository containing the code to generate Multiclass Interpretable Sc
 
 ### Installation
 
-To use MISS, clone the repository and install all the required libraries:
+To use MISS, clone the repository and install dependencies with [uv](https://docs.astral.sh/uv/):
 ```shell
-pip install -r requirements.txt
+uv sync
 ```
 
-
-Then, install risk-slim with multiclass extensions:
-```shell
-cd risk-slim
-pip install -e .
-```
+MISS uses [PySCIPOpt](https://github.com/scipopt/PySCIPOpt) (open-source SCIP solver) for mixed-integer programming — no proprietary solver required.
 
 ### Usage
 You can run the example MISS training with:
@@ -61,8 +56,8 @@ Please consider citing our paper:
 ```
 
 
-The implementation of risk-slim is taken from the original [risk-slim repository](https://github.com/ustunb/risk-slim). 
-We have broadened the implementation to enable Multiclass (mc) scoring systems generation.
+The solver implementation is based on the original [risk-slim repository](https://github.com/ustunb/risk-slim),
+broadened to enable Multiclass (mc) scoring systems generation and ported from CPLEX to the open-source SCIP solver.
 
 Among the most important papers that helped during the implemenation of this project we have to name:
 ```

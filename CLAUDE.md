@@ -4,55 +4,49 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-MISS (Multiclass Interpretable Scoring Systems) - implementation of the SIAM SDM 2024 paper for generating interpretable multiclass scoring systems. Currently a two-tier design: the `miss/` package provides a scikit-learn compatible API wrapping the lower-level `risk-slim/` MIP solver framework.
-
-## Immediate Goals
-
-1. **Standalone `miss` package**: Consolidate into a single package with no dependency on `risk-slim/`. The necessary solver logic from `risk-slim/riskslim/` should be absorbed into `miss/`.
-2. **Replace CPLEX with an open-source solver**: Remove the proprietary CPLEX dependency and replace it with an open-source MIP solver (development is on the `replace-cplex` branch).
+MISS (Multiclass Interpretable Scoring Systems) - implementation of the SIAM SDM 2024 paper for generating interpretable multiclass scoring systems. Standalone Python package using PySCIPOpt (open-source SCIP solver) for mixed-integer programming.
 
 ## Setup & Installation
 
 ```bash
-pip install -r requirements.txt
-cd risk-slim && pip install -e .
+uv sync
 ```
 
-CPLEX is a required proprietary dependency (the `replace-cplex` branch is working on removing this requirement).
+Dependencies are managed via `pyproject.toml` with `uv`. Key dependency: `pyscipopt` (open-source MIP solver replacing the former CPLEX dependency).
 
 ## Running Tests
 
 ```bash
-cd risk-slim && python -m pytest riskslim/tests/ -v
+uv run pytest miss/tests/ -v
 ```
 
 ## Quick Example
 
 ```bash
-cd miss && python miss_example.py
+uv run python -m miss.miss_example
 ```
 
 ## Architecture
 
-### Two-Package Structure
-
 ```
-miss/           — High-level scikit-learn API
-  models.py     — Core: RiskSLIMBase, RiskSLIMClassifier, OvRRiskSLIMClassifier, MISSClassifier
-  datasets.py   — Dataset loaders (Iris, Wine, BreastCancer)
+miss/
+  models.py          — MISSClassifier, RiskSLIMClassifier, OvRRiskSLIMClassifier (scikit-learn API)
+  datasets.py        — Dataset loaders (Iris, Wine, BreastCancer)
   feature_selection.py — RFA (Recursive Feature Aggregation) selector
   model_param_grids.py — Hyperparameter grids with Optuna integration
-  train.py      — Cross-validation training pipeline
+  train.py           — Cross-validation training pipeline
 
-risk-slim/riskslim/  — Low-level MIP solver
-  lattice_cpa.py     — Main solver entry point: run_lattice_cpa()
-  mip.py             — CPLEX MIP problem formulation
+  lattice_cpa.py     — Main solver: run_lattice_cpa(), LossConshdlr, PolishAndRoundHeur
+  mip.py             — SCIP MIP formulation: create_risk_slim()
   coefficient_set.py — CoefficientSet / MCCoefficientSet constraint management
   heuristics.py      — Sequential rounding & discrete descent (mc_ prefixed for multiclass)
   bound_tightening.py — Constraint propagation
-  initialization.py  — Warm-start procedures
-  loss_functions/    — Python + Cython loss implementations (log_loss, ce_loss, weighted)
-  defaults.py        — ~50+ configurable LCPA settings
+  initialization.py  — Warm-start CPA procedures
+  setup_functions.py — Loss function setup and penalty parameters
+  solution_pool.py   — SolutionPool / FastSolutionPool
+  defaults.py        — LCPA, SCIP, and initialization settings
+
+  loss_functions/    — Pure Python loss implementations (log_loss, ce_loss, weighted)
 ```
 
 ### Key Patterns
@@ -60,6 +54,7 @@ risk-slim/riskslim/  — Low-level MIP solver
 - **Multiclass classifier types**: `OvRRiskSLIMClassifier` (one-vs-rest with K binary models) vs `MISSClassifier` (direct multiclass via single MIP)
 - **Data format**: pandas DataFrames required (column names used for interpretable output). Numpy arrays used internally.
 - **Multiclass prefix**: Functions/parameters prefixed with `mc_` are multiclass-specific (e.g., `mc_l0_min`, `mc_sequential_rounding()`)
-- **Settings dict**: ~160 hyperparameters stored in `self._settings` dictionary, passed to lower-level solver functions
+- **Settings dict**: Hyperparameters stored in `self._settings` dictionary, passed to lower-level solver functions. SCIP parameters use `scip_` prefix.
 - **fit() returns self**: All model `fit()` methods return `self` for scikit-learn compatibility
-- **Cython extensions**: `fast_log_loss.pyx` and `lookup_log_loss.pyx` provide compiled loss functions; build with setup.py
+- **Callback architecture**: `LossConshdlr` (SCIP Conshdlr subclass) adds cutting planes; `PolishAndRoundHeur` (SCIP Heur subclass) proposes heuristic solutions during branch-and-bound
+- **Variable objects**: SCIP uses Variable objects (not integer indices). The `indices` dict from `create_risk_slim()` maps names to lists of Variable objects.
