@@ -1,0 +1,22 @@
+[project]
+name = "miss"
+version = "0.1.0"
+description = "Multiclass Interpretable Scoring Systems"
+requires-python = ">=3.9"
+license = "MIT"
+dependencies = [
+    "numpy",
+    "scipy",
+    "pandas",
+    "scikit-learn",
+    "pyscipopt",
+    "prettytable",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+train = ["xgboost", "imbalanced-learn", "optuna"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
