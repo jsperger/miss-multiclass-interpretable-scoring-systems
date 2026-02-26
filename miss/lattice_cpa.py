@@ -657,32 +657,30 @@ class LossConshdlr(Conshdlr):
         return loss_value
 
     def _add_initial_cuts(self):
-        """Add initial cutting planes (called once on first enforcement)."""
+        """Add initial cutting planes (called once on first enforcement).
+
+        Initial cuts come from run_standard_cpa() in initialization.py, which
+        produces cuts in the format:
+            coefs: list of flat coefficient lists, each aligned with
+                   [loss_var] + rho_vars (i.e., [1.0, -slope_0, -slope_1, ...])
+            lhs: list of RHS values for the >= constraint
+        """
         if self.initial_cuts is not None:
+            cut_vars = [self.loss_var] + list(self.rho_vars)
             print_log('adding %1.0f initial cuts' % len(self.initial_cuts['lhs']))
             for cut_coefs, lhs in zip(self.initial_cuts['coefs'], self.initial_cuts['lhs']):
-                # cut_coefs is [indices_list, coefficients_list] in CPLEX format
-                # We need to reconstruct: loss_var + sum(-slope[j]*rho[j]) >= rhs
-                # The initial cuts use the same format as loss cuts:
-                # indices = loss_idx + rho_idx, coefs = [1.0] + (-slope).tolist()
-                idx_list, coef_list = cut_coefs
-                # Build the SCIP constraint expression
+                # cut_coefs is a flat list of coefficients aligned with
+                # [loss_var, rho_0, rho_1, ...] from run_standard_cpa
+                if len(cut_coefs) != len(cut_vars):
+                    print_log('warning: skipping initial cut with mismatched length '
+                              '(%d coefs vs %d vars)' % (len(cut_coefs), len(cut_vars)))
+                    continue
                 expr = quicksum(
-                    float(coef_list[i]) * self._var_from_index(idx_list[i])
-                    for i in range(len(idx_list))
-                    if self._var_from_index(idx_list[i]) is not None
+                    float(cut_coefs[i]) * cut_vars[i]
+                    for i in range(len(cut_coefs))
                 )
                 self.model.addCons(expr >= float(lhs), removable=self.loss_cut_removable)
             self.initial_cuts = None
-
-    def _var_from_index(self, idx):
-        """Map a legacy index to a Variable object (for initial cuts compatibility)."""
-        # In the ported code, initial cuts should already reference Variable objects
-        # This handles both cases
-        if hasattr(idx, 'name'):
-            # Already a Variable object
-            return idx
-        return None
 
     def update_bounds(self):
         """Run chained bound updates and add tightening constraints (binary-class)."""
@@ -772,6 +770,7 @@ class LossConshdlr(Conshdlr):
     def consenfolp(self, constraints, nusefulconss, solinfeasible):
         """Enforce loss constraints at the current LP solution. Main callback logic."""
         callback_start_time = time.time()
+        cuts_were_added = False
 
         # record entry metrics
         self.control['cut_callback_times_called'] += 1
@@ -783,6 +782,7 @@ class LossConshdlr(Conshdlr):
         # add initial cuts first time the callback is used
         if self.initial_cuts is not None:
             self._add_initial_cuts()
+            cuts_were_added = True
 
         # get current solution values (LP solution, sol=None)
         rho = np.array([self.model.getSolVal(None, v) for v in self.rho_vars])
@@ -795,11 +795,18 @@ class LossConshdlr(Conshdlr):
             alpha = self.get_alpha(rho)
             beta = self.get_beta(rho)
 
-        # add cutting plane at integer feasible solution
+        # compute loss at current solution and check if cut is violated
         cut_start_time = time.time()
-        loss_value = self.add_loss_cut(rho)
+        loss_value, loss_slope = self.compute_loss_cut(rho)
+        loss_in_sol = self.model.getSolVal(None, self.loss_var)
+        cuts_added = 0
+
+        # only add cut if the current LP solution violates the loss constraint
+        if loss_in_sol < loss_value - 1e-8:
+            self.add_loss_cut(rho)
+            cuts_added = 1
+            cuts_were_added = True
         cut_time = time.time() - cut_start_time
-        cuts_added = 1
 
         # if solution updates incumbent, then add solution to queue for polishing
         current_upperbound = float(
@@ -825,6 +832,7 @@ class LossConshdlr(Conshdlr):
                     self.add_loss_cut(cut_rho)
                 cut_time += time.time() - cut_start_time
                 cuts_added += len(self.cut_queue)
+                cuts_were_added = True
                 self.cut_queue.clear()
 
         # update bounds
@@ -845,7 +853,9 @@ class LossConshdlr(Conshdlr):
             f"\rCuts: {self.control['n_cuts']}; Optimality Gap: {self.control['relative_gap']}; Loss value: {loss_value}; Nodes processed: {self.control['nodes_processed']}",
             end="")
 
-        return {"result": SCIP_RESULT.CONSADDED}
+        if cuts_were_added:
+            return {"result": SCIP_RESULT.CONSADDED}
+        return {"result": SCIP_RESULT.FEASIBLE}
 
     def consenfops(self, constraints, nusefulconss, solinfeasible, objinfeasible):
         """Enforce constraints for pseudo solutions."""
