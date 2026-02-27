@@ -1,6 +1,6 @@
 [project]
 name = "miss"
-version = "0.1.0"
+version = "0.2.0"
 description = "Multiclass Interpretable Scoring Systems"
 requires-python = ">=3.9"
 license = "MIT"

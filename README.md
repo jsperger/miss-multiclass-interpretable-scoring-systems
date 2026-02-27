@@ -43,7 +43,7 @@ mcrsc.fit(x_train, y_train)
 
 
 ### References
-Please consider citing our paper:
+Please cite the paper:
 ```
 @inproceedings{grzeszczyk2024miss,
   title={MISS: Multiclass Interpretable Scoring Systems},
